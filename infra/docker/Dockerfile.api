@@ -1,0 +1,25 @@
+# syntax=docker/dockerfile:1
+# ENCOMM API — builds with the monorepo root as build context so the two
+# shared Python packages (encomm-domain, encomm-shared) install from source.
+FROM python:3.12-slim
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONDONTWRITEBYTECODE=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1
+
+WORKDIR /app
+
+# One pip invocation resolves the local path dependencies together with the
+# PyPI dependencies of the API package.
+COPY packages/domain ./packages/domain
+COPY packages/shared ./packages/shared
+COPY apps/api ./apps/api
+RUN pip install -e ./packages/domain -e ./packages/shared -e ./apps/api
+
+WORKDIR /app/apps/api
+EXPOSE 8000
+
+# Dev convenience: apply migrations, then serve. Keep both in one process for
+# the Compose development environment; split them for production.
+CMD ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]

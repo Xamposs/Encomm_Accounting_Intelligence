@@ -1,0 +1,44 @@
+# syntax=docker/dockerfile:1
+# ENCOMM Web — Next.js standalone build. Context is the monorepo root; the
+# workspace layout requires the SDK to be built before the web app.
+FROM node:22-alpine AS base
+ENV NEXT_TELEMETRY_DISABLED=1
+WORKDIR /app
+
+FROM base AS deps
+ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+COPY package.json package-lock.json ./
+COPY apps/web/package.json ./apps/web/package.json
+COPY packages/sdk/package.json ./packages/sdk/package.json
+# SDK source is required here: npm ci runs the root `postinstall`
+# (npm run build:sdk → tsc), which needs the SDK src inputs.
+COPY packages/sdk ./packages/sdk
+RUN npm ci
+
+FROM base AS build
+ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json ./
+COPY apps/web ./apps/web
+COPY packages/sdk ./packages/sdk
+# The public env var is inlined into the client bundle at build time.
+RUN npm run build -w @encomm/sdk \
+    && cd apps/web && npm run build
+
+FROM base AS runner
+ENV NODE_ENV=production
+ARG NEXT_PUBLIC_API_BASE_URL=http://localhost:8000
+ENV NEXT_PUBLIC_API_BASE_URL=$NEXT_PUBLIC_API_BASE_URL
+# Standalone server (monorepo, apps/web/server.js inside) is rooted at $WORKDIR:
+# /app/server.js expects the pruned `.next` and `public` directory right next
+# to it, i.e. /app/.next and /app/public. Static assets MUST land there and
+# NOT under /app/apps/web, otherwise every /_next/* request 404s while the
+# HTML keeps returning 200.
+COPY --from=build /app/apps/web/.next/standalone ./
+COPY --from=build /app/node_modules ./node_modules
+COPY --from=build /app/apps/web/.next/static ./.next/static
+COPY --from=build /app/apps/web/public ./public
+EXPOSE 3000
+CMD ["node", "server.js"]

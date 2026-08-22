@@ -1,0 +1,10 @@
+# App-scoped ignore (used when building with apps/web as context; the root
+# .dockerignore covers repo-root contexts).
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+.env
+.env.*
+!*.example
+*.log

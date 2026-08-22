@@ -1,0 +1,17 @@
+# Build context is the repo root for both apps; keep it lean and secret-free.
+**/.git
+**/.env
+**/.env.*
+!.env.example
+**/__pycache__
+**/*.py[cod]
+**/.pytest_cache
+**/.ruff_cache
+**/node_modules
+**/.next
+**/out
+**/dist
+**/.venv
+**/*.tsbuildinfo
+**/.DS_Store
+**/*.log

@@ -1,0 +1,1 @@
+"""Integrations package — external system adapters live here."""

@@ -1,0 +1,136 @@
+# =============================================================================
+# ENCOMM Accounting Intelligence — development Compose environment.
+#
+# Always copy .env.example -> .env and adjust before running. No secrets live
+# in this file; every secret/var is injected from the environment (`.env`).
+#
+# Phase 1 deliberately does NOT include: Qwen/vLLM/SGLang, Celery, monitoring,
+# production Nginx, or any real AADE/mydATA write capability.
+# =============================================================================
+name: encomm
+
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    # Bound to loopback only — PostgreSQL is a local-development dependency
+    # and must NOT be reachable from the wider network.
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  minio:
+    # Pinned to a specific stable release (date-stamped MinIO tags); never
+    # `latest` — reproducibility and deterministic image provenance.
+    image: minio/minio:RELEASE.2025-04-22T22-12-26Z
+    command: ["server", "/data", "--console-address", ":9001"]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER in .env}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:9000/minio/health/live || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.api
+    environment:
+      ENCOMM_APP_NAME: ${ENCOMM_APP_NAME:-encomm-api}
+      ENCOMM_ENVIRONMENT: ${ENCOMM_ENVIRONMENT:-development}
+      ENCOMM_LOG_LEVEL: ${ENCOMM_LOG_LEVEL:-info}
+      # Inside-compose DSN targets the `db` service; credentials come from .env.
+      ENCOMM_DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      ENCOMM_REDIS_URL: redis://redis:6379/0
+      # Dev-only CORS allowlist for the host browser hitting the API directly.
+      ENCOMM_CORS_ORIGINS: '["http://localhost:3000","http://127.0.0.1:3000"]'
+      ENCOMM_TIMEZONE: Europe/Athens
+      # Dev demo tenant: resolved by the tenant-context dependency when the
+      # request carries no X-Encomm-Tenant-Id header (development only).
+      ENCOMM_DEV_TENANT_ID: ${ENCOMM_DEV_TENANT_ID:-}
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: infra/docker/Dockerfile.web
+      args:
+        NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL:-http://localhost:8000}
+    environment:
+      NODE_ENV: production
+      # Docker injects HOSTNAME (container name → resolves to the bridge IP);
+      # Next's standalone server binds to it, breaking loopback healthchecks.
+      # Bind on all interfaces instead.
+      HOSTNAME: 0.0.0.0
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    healthcheck:
+      # The probe must NOT pass when only the HTML responds: it extracts the
+      # page's own /_next/static/css reference and requires that stylesheet to
+      # be served non-empty too. A missing static dir (broken standalone
+      # packaging) therefore reports unhealthy even though "/" returns 200.
+      # BusyBox wget/grep support: -qO-, -o, -E, head -n.
+      # The probe must NOT pass when only the HTML responds: it extracts the
+      # page's own /_next/static/css reference and requires that stylesheet to
+      # be served non-empty too. A missing static dir (broken standalone
+      # packaging) therefore reports unhealthy even though "/" returns 200.
+      # BusyBox wget/grep support: -qO-, -o, -E, head -n.
+      # NOTE: $$ escapes Compose interpolation — page/css are shell variables.
+      test: ["CMD-SHELL", "page=\"$(wget -qO- 'http://127.0.0.1:3000/')\"; css=\"$(printf '%s' \"$$page\" | grep -oE '/_next/static/css/[^\"]+\\.css' | head -n 1)\"; test -n \"$$css\" && test -n \"$(wget -qO- \"http://127.0.0.1:3000$$css\")\""]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  miniodata:

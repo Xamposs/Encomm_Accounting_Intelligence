@@ -1,0 +1,4 @@
+external_id,company_external_id,transaction_type,date,amount,vat_amount,counterparty_tax_id,category,reference
+TRX-001,ERP-0001,Πώληση,2026-06-03,1000.00,240.00,099222222,Έσοδα,INV-000102
+TRX-002,ERP-0001,Αγορά,2026-06-04,5000.00,1200.00,099555555,Πρώτες ύλες,PO-0005
+TRX-003,ERP-0002,Πώληση,2026-06-07,2300.00,552.00,099444444,Έσοδα,INV-000104

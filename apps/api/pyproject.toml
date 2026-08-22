@@ -1,0 +1,58 @@
+[project]
+name = "encomm-api"
+version = "0.1.0"
+description = "ENCOMM Accounting Intelligence — FastAPI backend (Phase 1 foundation)."
+requires-python = ">=3.12"
+dependencies = [
+    "encomm-domain>=0.1.0",
+    "encomm-shared>=0.1.0",
+    "fastapi>=0.115,<1.0",
+    "uvicorn[standard]>=0.32,<1.0",
+    "sqlalchemy[asyncio]>=2.0.36,<2.1",
+    "asyncpg>=0.30,<1.0",
+    "alembic>=1.14,<2.0",
+    "pydantic[email]>=2.10,<3.0",
+    "pydantic-settings>=2.6,<3.0",
+    "redis>=5.2,<6.0",
+    "pwdlib[argon2]>=0.2,<1.0",
+    "python-multipart>=0.0.9,<1.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3,<9.0",
+    "pytest-asyncio>=0.25,<1.0",
+    "aiosqlite>=0.20,<1.0",
+    "httpx>=0.27,<1.0",
+    "ruff>=0.8,<1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+# uv: resolve the in-monorepo packages from local paths (editable).
+[tool.uv]
+package = true
+
+[tool.uv.sources]
+encomm-domain = { path = "../../packages/domain", editable = true }
+encomm-shared = { path = "../../packages/shared", editable = true }
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.per-file-ignores]
+# CSV fixture bytes are intentionally long Greek data rows (E501).
+"tests/test_imports.py" = ["E501"]

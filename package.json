@@ -1,0 +1,25 @@
+{
+  "name": "encomm-accounting-intelligence",
+  "version": "0.1.0",
+  "private": true,
+  "npmVersion": "10.9.8",
+  "workspaces": [
+    "apps/web",
+    "packages/sdk"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev -w @encomm/web",
+    "build:sdk": "npm run build -w @encomm/sdk",
+    "build:web": "npm run build -w @encomm/web",
+    "lint:web": "npm run lint -w @encomm/web",
+    "typecheck:web": "npm run typecheck -w @encomm/web",
+    "check:web-assets": "node scripts/check-web-assets.mjs",
+    "postinstall": "npm run build:sdk"
+  },
+  "overrides": {
+    "next": {
+      "postcss": "8.5.26",
+      "sharp": "0.35.1"
+    }
+  }
+}

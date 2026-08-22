@@ -1,0 +1,25 @@
+[project]
+name = "encomm-shared"
+version = "0.1.0"
+description = "ENCOMM Accounting Intelligence — cross-application contracts (errors, pagination)."
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.10,<3.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["encomm_shared"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]

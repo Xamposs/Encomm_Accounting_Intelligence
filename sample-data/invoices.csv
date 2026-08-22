@@ -1,0 +1,5 @@
+external_id,company_external_id,mark,uid,issuer_tax_id,receiver_tax_id,invoice_type,issue_date,net_amount,vat_amount,gross_amount,currency,classification_code,status
+INV-000101,ERP-0001,,,099000001,099111111,Πιστωτικό τιμολόγιο,2026-06-03,400.00,92.00,492.00,EUR,301,paid
+INV-000102,ERP-0001,,,099000001,099222222,Τιμολόγιο πώλησης,2026-06-03,1000.00,240.00,1240.00,EUR,301,issued
+INV-000103,ERP-0001,3000000000000011,2f8c9a1e-0001,099000001,099333333,Τιμολόγιο παροχής υπηρεσιών,2026-06-05,5298.00,1271.52,6569.52,EUR,302,issued
+INV-000104,ERP-0002,,,099000002,099444444,Τιμολόγιο πώλησης,2026-06-07,2300.00,552.00,2852.00,EUR,301,issued
